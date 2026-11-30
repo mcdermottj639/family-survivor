@@ -25,7 +25,7 @@
    ⚠️ BUMP THIS ON EVERY SHIP. It is only a diagnostic (the service worker is
    what actually delivers updates), but a version that lies is worse than no
    version — that is exactly how `?v=1` went stale for sixteen releases. */
-const APP_V = 'v93';
+const APP_V = 'v94';
 
 const SEASON = 2026;
 const LAST_WEEK = 18;                 // regular season only (house rule 4)
@@ -1367,6 +1367,22 @@ function trendMap(allGames) {
 }
 
 /* House rule 5: wins first, cumulative margin as the tiebreak. */
+/* v94: the standings streak — the SAME rule statsFor() uses for the Stats
+   sheet's "Current run", so the two never disagree. A missed week neither extends nor breaks a run (house rule
+   1); a pending pick is skipped too, so a run only moves on a FINAL result. */
+function streakOf(rows) {
+  let cur = 0, best = 0;
+  for (const r of rows) {
+    if (!r.pick) continue;
+    if (r.status === 'win') { cur++; best = Math.max(best, cur); }
+    else if (r.status === 'loss' || r.status === 'tie') cur = 0;
+  }
+  return { cur, best };
+}
+/* The standings show a run only from this length up. Jack, 30 Nov 2026: 2+.
+   One win is not a streak, and a flame on most rows would mean nothing. */
+const STREAK_MIN = 2;
+
 function standings(allGames, uptoWeek) {
   return S.players
     .map((p) => ({ p, ...tallyFor(p.id, allGames, uptoWeek) }))
@@ -2381,6 +2397,8 @@ function statsFor(playerId) {
   }
 
   // Streaks. A missed week neither extends nor breaks a run (house rule 1).
+  // ⚠️ Kept inline, not a call to streakOf(): tests/reliability loads this
+  // function alone into a bare context. Same rule — change both together.
   let cur = 0, best = 0;
   for (const r of t.rows) {
     if (!r.pick) continue;
@@ -3080,6 +3098,19 @@ function seasonGridHTML(rows) {
   return h;
 }
 
+/* v94: the current win streak, stacked UNDER the W-L-T the same way the
+   ▲▼ arrow sits under the rank — it costs the name column nothing (Jack, 30
+   Nov 2026: "do what u rec if it helps with width"). Nothing at all below
+   STREAK_MIN: absence says "no run", exactly as a missing arrow says "no
+   move". Built only from graded results, which exist only after kickoff, so
+   it cannot reveal a hidden pick. */
+function streakHTML(rows) {
+  const n = streakOf(rows).cur;
+  if (n < STREAK_MIN) return '';
+  return `<span class="stk" title="${n} wins in a row" aria-label="${n} wins in a row">${STREAK_FLAME}${n}</span>`;
+}
+const STREAK_FLAME = '<svg viewBox="0 0 13 15" aria-hidden="true" focusable="false"><path d="M6.5 0C7 3 10.5 4.6 10.5 9a4 4 0 0 1-8 0c0-2 1-3 1.6-3.8.2 1.4.9 2.2 1.6 2.4C5.4 5.4 5.3 2.6 6.5 0Z" fill="#d9682a"/><path d="M6.6 7c.4 1.4 1.9 2 1.9 3.6a2 2 0 0 1-4 0c0-1 .6-1.6 1-2 .1.6.4.9.7 1 .2-1 0-1.7.4-2.6Z" fill="#f4b23a"/></svg>';
+
 function renderStandings() {
   const host = $('#s-standings');
   const rows = standings(S.games);
@@ -3097,7 +3128,9 @@ function renderStandings() {
     <p class="sub">${grid
       ? 'Every pick of the season, week by week.'
       : `Sorted by wins. Points are how much your teams have won or lost by, added up all season — that's the tiebreaker.${
-          trendNote ? ` ${trendNote}` : ''}`}</p>
+          trendNote ? ` ${trendNote}` : ''}${
+          rows.some((r) => streakOf(r.rows).cur >= STREAK_MIN)
+            ? ` ${STREAK_FLAME.replace('<svg', '<svg class="stk-key"')} is wins in a row.` : ''}`}</p>
     <div class="vtog">
       <button type="button" data-stview="table" class="${grid ? '' : 'on'}">Table</button>
       <button type="button" data-stview="grid" class="${grid ? 'on' : ''}">Week by week</button>
@@ -3134,7 +3167,7 @@ function renderStandings() {
     h += `<tr class="${r.p.id === S.me.id ? 'you' : ''}">
       <td><span class="rk${r.rank === 1 ? ' lead' : ''}">${r.rank}</span>${arrow}</td>
       <td class="nm">${esc(r.p.display_name)}</td>
-      <td>${r.w}-${r.l}${r.t ? `-${r.t}` : ''}</td>
+      <td>${r.w}-${r.l}${r.t ? `-${r.t}` : ''}${streakHTML(r.rows)}</td>
       <td class="pts"><span class="ptv ${cls}">${signed(r.pts)}</span></td>
     </tr>`;
   }
