@@ -1521,3 +1521,14 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
 :root[data-family-design] #s-stats .cw-hd { font-size: .88rem; }
 :root[data-family-design] .st th:nth-child(2),
 :root[data-family-design] .st td:nth-child(2) { overflow-wrap: anywhere; }
+
+/* v94: the current win streak, stacked under W-L-T like .tr under the rank.
+   Its own line, right-aligned, condensed face at the arrow's size — never
+   wider than the record above it, so the name column keeps every pixel. */
+.st .stk {
+  display: flex; justify-content: flex-end; align-items: center; gap: 2px;
+  font-family: var(--cond); font-weight: 800; font-size: .95rem; line-height: 1.3;
+  letter-spacing: .02em; color: #9a4512; font-variant-numeric: tabular-nums;
+}
+.st .stk svg { width: 13px; height: 15px; flex: none; }
+.stk-key { width: 13px; height: 15px; vertical-align: -2px; }

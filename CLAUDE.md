@@ -1,5 +1,27 @@
 # CLAUDE.md — 🏈 Family Survivor League
 
+## v94 — current win streak on the standings (30 Nov 2026)
+
+Jack asked for each player's current win streak on Standings. Mocked first
+(three layouts); he chose the one that costs the name column nothing: a small
+flame + count stacked UNDER the W-L-T, exactly as ▲▼ sits under the rank. A
+fifth column was rejected for the reason "Teams left" was removed (v32).
+- Shown only at **2+ in a row** (`STREAK_MIN`, Jack's call); absence means no
+  run, the same way a missing arrow means no move (v36).
+- `streakOf()` uses the same rule as the Stats sheet's "Current run": a missed
+  week neither extends nor breaks a run (house rule 1), a pending pick is
+  skipped, a loss or tie resets. ⚠️ `statsFor()` keeps its own inline copy on
+  purpose: `tests/reliability` loads that function alone into a bare context,
+  so a call to a helper fails there. Change both together.
+- Built from graded results only, which exist only after kickoff, so it cannot
+  reveal a hidden pick.
+- A one-line key ("🔥 is wins in a row") joins the note above the table only
+  when somebody has a streak.
+- Verified at 390px and 320px in Bigger Text: no sideways overflow, no page
+  errors. ⚠️ `commish` "commissioner access returns" is a pre-existing timing
+  flake (2 of 4 local runs fail on untouched v93); CI passed. Release markers
+  are v94.
+
 ## v93 — a member shelved out of the league entirely (10 Nov 2026)
 
 Jack asked for a member who has left to be removed from the app with no trace,
