@@ -1,5 +1,15 @@
 # CLAUDE.md — 🏈 Family Survivor League
 
+## v95 — share card names every standout winner (9 Dec 2026)
+
+Jack saw "BRIGIT, GMA BOYD, JACK, JULIA VICTA, MATT +2 MORE" on the week 13
+card and wanted all names shown. `wrapNames()` now wraps the names after a
+comma: 62px if it fits in two lines, else 54px, else 46px on as many lines as
+needed. The green standout card and the canvas grow taller by one line height
+per extra line (laid out before drawing — resizing a canvas wipes it). The
+"+N more" and "N WINNERS" fallbacks are gone. `tests/sharecard` asserts 10
+winners are all named and the image grows. Release markers are v95.
+
 ## v94 — current win streak on the standings (30 Nov 2026)
 
 Jack asked for each player's current win streak on Standings. Mocked first
