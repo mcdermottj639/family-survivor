@@ -25,7 +25,7 @@
    ⚠️ BUMP THIS ON EVERY SHIP. It is only a diagnostic (the service worker is
    what actually delivers updates), but a version that lies is worse than no
    version — that is exactly how `?v=1` went stale for sixteen releases. */
-const APP_V = 'v94';
+const APP_V = 'v95';
 
 const SEASON = 2026;
 const LAST_WEEK = 18;                 // regular season only (house rule 4)
@@ -2017,11 +2017,47 @@ function shareCardData() {
   };
 }
 
+/* v95: the standout names, wrapped. ⚠️ A week can be won by many people and
+   canvas does not wrap, so the line is measured glyph by glyph (the card's
+   text is tracked) and broken after a comma. The biggest size that fits in
+   two lines wins; past that it drops to 46px and takes as many lines as it
+   needs. Nobody is ever cut — v70 says the card names every winner. */
+function wrapNames(x, names, maxW) {
+  const up = names.map((n) => String(n).toUpperCase());
+  const width = (str) => { let w = -1; for (const ch of str) w += x.measureText(ch).width + 1; return w; };
+  const wrap = (px) => {
+    x.font = `800 ${px}px "Barlow Condensed", Arial, sans-serif`;
+    const lines = [];
+    let cur = '';
+    up.forEach((n, i) => {
+      const piece = n + (i < up.length - 1 ? ',' : '');
+      const tryStr = cur ? `${cur} ${piece}` : piece;
+      if (!cur || width(tryStr) <= maxW) cur = tryStr;
+      else { lines.push(cur); cur = piece; }
+    });
+    if (cur) lines.push(cur);
+    return { lines, f: x.font, lh: Math.round(px * 1.1) };
+  };
+  for (const px of [62, 54]) {
+    const r = wrap(px);
+    if (r.lines.length <= 2) return r;
+  }
+  return wrap(46);
+}
+
 function drawShareCard(o) {
   const c = el('canvas');
   c.width = CARD_W; c.height = CARD_H;
-  const x = c.getContext('2d');
-  const W = CARD_W, H = CARD_H, M = 64;
+  let x = c.getContext('2d');
+  /* v95: every standout winner is named — never "+N more" (Jack's call). Names
+     wrap onto as many lines as they need, and the green card and the image
+     grow taller to hold them. Laid out BEFORE anything is drawn, because
+     resizing a canvas wipes it. */
+  const NAME_W = CARD_W - 64 * 2 - 80;
+  const nm = o.standout ? wrapNames(x, o.standout.names, NAME_W) : null;
+  const extra = nm ? (nm.lines.length - 1) * nm.lh : 0;
+  if (extra) { c.height = CARD_H + extra; x = c.getContext('2d'); }
+  const W = CARD_W, H = CARD_H + extra, M = 64;
   const BAND = '#16301f', CREAM = '#f3f1ec', SF = '#ffffff';
   const INK = '#17150f', GY = '#5f584a', AC = '#b8942f', ONAC = '#1a1509';
   const ONBAND = '#f4f1e6', GL = 'rgba(184,148,47,.42)';
@@ -2104,32 +2140,13 @@ function drawShareCard(o) {
   if (o.standout) {
     heading(`Week ${o.week} standout`, y);
     y += 30;
-    const ch = 286;
+    const ch = 286 + extra;
     rr(M, y, W - M * 2, ch, 24);
     // Green, not gold: v25 settled that gold means "still your pick" and a
     // colour means something is decided. A standout week is decided.
     x.fillStyle = plate(M, y, W - M * 2, ch, CARD_GREEN); x.fill();
-    /* ⚠️ A week can be won by several people at once, and canvas does not
-       wrap: a list of names drawn at a fixed size would run off the card with
-       nothing saying so. So the line is measured — the full list first, at
-       progressively smaller sizes — and only if even the smallest will not
-       hold does it fall back to naming as many as fit plus a count. */
-    const fitNames = (names) => {
-      for (let keep = names.length; keep >= 1; keep--) {
-        const str = (keep === names.length ? names.join(', ')
-          : `${names.slice(0, keep).join(', ')} +${names.length - keep} more`).toUpperCase();
-        for (const px of [62, 54, 46, 40]) {
-          const f = `800 ${px}px ${COND}`;
-          x.font = f;
-          let w = -1;
-          for (const ch of str) w += x.measureText(ch).width + 1;
-          if (w <= W - M * 2 - 80) return { str, f };
-        }
-      }
-      return { str: `${names.length} WINNERS`, f: `800 62px ${COND}` };
-    };
-    const nm = fitNames(o.standout.names);
-    txt(nm.str, M + 40, y + 76, { font: nm.f, fill: '#fff', track: 1 });
+    nm.lines.forEach((ln, k) => txt(ln, M + 40, y + 76 + k * nm.lh, { font: nm.f, fill: '#fff', track: 1 }));
+    y += extra;
     txt(o.standout.line, M + 40, y + 122, { font: `600 30px ${SANS}`, fill: 'rgba(255,255,255,.88)' });
     txt(o.standout.verdict.toUpperCase(), M + 40, y + 208, { font: `800 84px ${COND}`, fill: '#fff', track: 1 });
     // The verdict and the score are separate lines that each name their teams

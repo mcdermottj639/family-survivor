@@ -107,6 +107,17 @@ const boot = async (b, w = 390) => {
       ok(real && real.names.length >= 1 && d.standout.names.length === real.names.length,
         `and every one of the week's ${real ? real.names.length : 0} winner(s) is named on the card`);
       ok(real && d.standout.verdict === `Won by ${real.margin}`, 'with the margin the app computed');
+      // v95: every winner is named, never "+N more" — the names wrap instead.
+      const many = await p.evaluate(() => {
+        const names = ['Brigit', 'Gma Boyd', 'Jack', 'Julia Victa', 'Matt', 'Rose', 'Tyler', 'Kathy', 'Gloria Mary', 'The Buzzard'];
+        const x = document.createElement('canvas').getContext('2d');
+        const r = wrapNames(x, names, 1080 - 64 * 2 - 80);
+        const d = shareCardData(); d.standout = { ...d.standout, names };
+        const c = drawShareCard(d);
+        return { joined: r.lines.join(' '), want: names.join(', ').toUpperCase(), lines: r.lines.length, h: c.height };
+      });
+      ok(many.joined === many.want && !/MORE/.test(many.joined), `10 winners are all named, across ${many.lines} lines`);
+      ok(many.h > 1350, `and the image grows to hold them (${many.h}px tall)`);
     } else {
       ok(true, 'no standout this week, and the block is dropped rather than faked');
     }
